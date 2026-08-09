@@ -8,7 +8,7 @@
   body {
     display: grid;
     grid-template-rows: auto 1fr;
-    padding: calc(var(--unit) * 3) calc(var(--unit) * 4);
+    padding: calc(var(--unit) * 3) calc(var(--unit) * 4) 0;
     gap: calc(var(--unit) * 2);
   }
 
@@ -61,30 +61,14 @@
   main {
     min-height: 0;
     display: flex;
+    margin: 0 calc(-1 * var(--unit) * 4);
   }
 
-  .panel {
-    border: 1px solid var(--panel-line);
-    background: var(--panel);
-    backdrop-filter: blur(8px);
-    overflow: hidden;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-  }
-  .panel .panel-title {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    letter-spacing: 0.12em;
-    color: var(--paper-faint);
-    padding: calc(var(--unit) * 2.5) calc(var(--unit) * 2.5) 0;
-  }
-  .panel iframe {
+  main iframe {
     flex: 1;
     width: 100%;
     border: none;
-    margin-top: 8px;
-    background: #0b0d08;
+    background: #e8e2cf;
   }
 </style>
 </head>
@@ -101,10 +85,7 @@
 </header>
 
 <main>
-  <div class="panel">
-    <div class="panel-title">DAILY TRACKER</div>
-    <iframe src="https://coreyh2005.github.io/Daily-Tracker/" title="Daily Tracker"></iframe>
-  </div>
+  <iframe src="https://coreyh2005.github.io/Daily-Tracker/" title="Daily Tracker"></iframe>
 </main>
 
 <script src="shared/data.js"></script>
