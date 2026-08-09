@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SITREP — Command</title>
+<link rel="stylesheet" href="shared/theme.css">
+<style>
+  body {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    padding: calc(var(--unit) * 3) calc(var(--unit) * 4);
+    gap: calc(var(--unit) * 2);
+  }
+
+  /* ---------- header: SITREP ---------- */
+  header.sitrep {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 1px solid var(--panel-line);
+    padding-bottom: calc(var(--unit) * 1.5);
+  }
+  header.sitrep .title {
+    font-family: var(--font-display);
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: var(--paper);
+  }
+  header.sitrep .clock {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    color: var(--paper-dim);
+  }
+  .voice-indicator {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    color: var(--paper-faint);
+    margin-top: 4px;
+  }
+  .voice-indicator .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--paper-faint);
+  }
+  .voice-indicator.armed .dot {
+    background: var(--signal-amber);
+    box-shadow: 0 0 6px var(--signal-amber);
+    animation: pulse 1s ease-in-out infinite;
+  }
+  .voice-indicator.armed { color: var(--signal-amber); }
+  .voice-indicator.processing .dot {
+    background: var(--monitor-bright);
+    box-shadow: 0 0 6px var(--monitor-bright);
+  }
+  .voice-indicator.processing { color: var(--monitor-bright); }
+  .milestones {
+    display: flex;
+    gap: calc(var(--unit) * 5);
+  }
+  .milestone {
+    text-align: right;
+  }
+  .milestone .label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: var(--paper-faint);
+  }
+  .milestone .count {
+    font-family: var(--font-mono);
+    font-size: 20px;
+    color: var(--monitor-bright);
+  }
+
+  /* ---------- main: HUD + accounts table ---------- */
+  main {
+    display: grid;
+    grid-template-columns: 1fr 1.1fr;
+    grid-template-rows: 1fr;
+    gap: calc(var(--unit) * 4);
+    min-height: 0;
+    align-items: center;
+  }
+
+  .hud-wrap {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    max-height: 46vh;
+    margin: 0 auto;
+    width: 100%;
+  }
+  .hud-wrap canvas { position: absolute; inset: 0; }
+  .hud-center-label {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    text-align: center;
+  }
+  .hud-center-label .pct {
+    font-family: var(--font-display);
+    font-size: 36px;
+    color: var(--paper);
+  }
+  .hud-center-label .caption {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    color: var(--paper-faint);
+    margin-top: 4px;
+  }
+
+  .hud-summary {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: calc(var(--unit) * 4);
+    margin-top: calc(var(--unit) * 2);
+  }
+  .hud-summary .stat { text-align: center; }
+  .hud-summary .stat .n {
+    font-family: var(--font-mono);
+    font-size: 20px;
+    color: var(--paper);
+  }
+  .hud-summary .stat .l {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    color: var(--paper-faint);
+  }
+  .risk-gauge { display: flex; flex-direction: column; align-items: center; }
+  .risk-gauge .gauge-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    color: var(--paper-faint);
+    margin-top: 4px;
+  }
+  .risk-gauge svg text {
+    font-family: var(--font-mono);
+    fill: var(--paper);
+  }
+
+  /* ---------- accounts table ---------- */
+  .accounts-panel {
+    border: 1px solid var(--panel-line);
+    background: var(--panel);
+    padding: calc(var(--unit) * 2);
+    max-height: 56vh;
+    overflow-y: auto;
+  }
+  .accounts-panel .panel-title {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    color: var(--paper-faint);
+    margin-bottom: calc(var(--unit) * 1.5);
+  }
+  table.accounts { width: 100%; border-collapse: collapse; }
+  table.accounts th {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    color: var(--paper-faint);
+    text-align: left;
+    font-weight: 400;
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--panel-line);
+  }
+  table.accounts td {
+    padding: 8px;
+    border-bottom: 1px solid var(--panel-line);
+    font-family: var(--font-mono);
+    font-size: 13px;
+  }
+  table.accounts tr:last-child td { border-bottom: none; }
+  .acct-num { color: var(--paper-dim); }
+  .status-pill {
+    display: inline-block;
+    padding: 2px 8px;
+    font-size: 11px;
+    border: 1px solid var(--paper-faint);
+    cursor: pointer;
+    user-select: none;
+  }
+  .status-pill.active { border-color: var(--signal-amber); color: var(--signal-amber); }
+  .status-pill.passed { border-color: var(--monitor-bright); color: var(--monitor-bright); background: rgba(63,161,115,0.1); }
+  .status-pill.breached { border-color: var(--brick-bright); color: var(--brick-bright); background: rgba(198,90,65,0.1); }
+
+  /* editable entry row, click to edit */
+  .editable {
+    cursor: text;
+    border-bottom: 1px dashed transparent;
+    display: inline-block;
+    min-width: 40px;
+  }
+  .editable:hover { border-bottom-color: var(--paper-faint); }
+  .editable:focus { outline: none; border-bottom-color: var(--monitor-bright); }
+
+  /* ---------- footer: sessions ---------- */
+  footer.sessions {
+    display: flex;
+    justify-content: center;
+    gap: calc(var(--unit) * 4);
+    border-top: 1px solid var(--panel-line);
+    padding-top: calc(var(--unit) * 1.5);
+  }
+  .session {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    color: var(--paper-faint);
+  }
+  .session.active { color: var(--paper); }
+</style>
+</head>
+<body>
+<canvas class="starfield-canvas" id="starfieldCanvas"></canvas>
+
+<header class="sitrep">
+  <div class="title">SITREP — COMMAND</div>
+  <div class="milestones" id="milestones"></div>
+  <div style="text-align:right;">
+    <div class="clock" id="clock"></div>
+    <div class="voice-indicator" id="voiceIndicator" style="justify-content:flex-end;"><span class="dot"></span> SAY "JARVIS"</div>
+    <div id="deviceId" style="font-family:var(--font-mono);font-size:9px;letter-spacing:0.08em;color:var(--paper-faint);margin-top:2px;user-select:all;cursor:text;" title="Click and select to copy">DEVICE —</div>
+  </div>
+</header>
+
+<main>
+  <div>
+    <div class="hud-wrap">
+      <canvas id="hudCanvas"></canvas>
+      <div class="hud-center-label">
+        <div class="pct" id="hudPct">0 / 5</div>
+        <div class="caption">ACCOUNTS PASSED</div>
+      </div>
+    </div>
+    <div class="hud-summary">
+      <div class="stat">
+        <div class="n" id="statActive">7</div>
+        <div class="l">ACTIVE</div>
+      </div>
+      <div class="stat">
+        <div class="n" id="statPassed">0</div>
+        <div class="l">PASSED</div>
+      </div>
+      <div class="stat">
+        <div class="n" id="statBreached">0</div>
+        <div class="l">BREACHED</div>
+      </div>
+      <div class="risk-gauge">
+        <svg width="64" height="64" viewBox="0 0 64 64">
+          <circle cx="32" cy="32" r="26" fill="none" stroke="rgba(63,161,115,0.15)" stroke-width="5"/>
+          <circle id="riskGaugeArc" cx="32" cy="32" r="26" fill="none" stroke="var(--monitor-bright)"
+                  stroke-width="5" stroke-linecap="round"
+                  stroke-dasharray="163.4" stroke-dashoffset="163.4"
+                  transform="rotate(-90 32 32)"/>
+          <text id="riskGaugeText" x="32" y="37" text-anchor="middle" font-size="13">0%</text>
+        </svg>
+        <div class="gauge-label">RISK BUDGET LEFT</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="accounts-panel bracket-frame">
+    <span class="bracket-tr"></span><span class="bracket-br"></span>
+    <div class="panel-title">COMBINE ACCOUNTS — $25.5K</div>
+    <table class="accounts">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>DD Left</th>
+          <th>To Target</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="accountsBody"></tbody>
+    </table>
+  </div>
+</main>
+
+<footer class="sessions" id="sessions"></footer>
+
+<script src="shared/data.js"></script>
+<script src="shared/hud.js"></script>
+<script src="shared/voice.js"></script>
+<script src="shared/starfield.js"></script>
+<script src="shared/sync.js"></script>
+<script>
+  initStarfield('starfieldCanvas');
+  // ---- SITREP milestones ----
+  const milestonesEl = document.getElementById('milestones');
+  function renderMilestones() {
+    milestonesEl.innerHTML = CONFIG.milestones.map(m => {
+      const c = countdownParts(m.date);
+      return `<div class="milestone">
+        <div class="label">${m.label}</div>
+        <div class="count">${c.days}d ${String(c.hours).padStart(2,'0')}h</div>
+      </div>`;
+    }).join('');
+  }
+
+  // ---- Clock ----
+  function renderClock() {
+    const now = new Date();
+    document.getElementById('clock').textContent =
+      now.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' }) +
+      '  ' + now.toLocaleTimeString('en-GB');
+  }
+
+  // ---- Combine accounts (persisted) ----
+  function defaultAccounts() {
+    return Array.from({ length: CONFIG.account.numAccounts }, () => ({
+      dd: CONFIG.account.ddLimit,
+      toTarget: CONFIG.account.profitTarget,
+      status: 'active', // active | passed | breached
+    }));
+  }
+
+  function getAccounts() {
+    return Store.get('accounts', defaultAccounts());
+  }
+  function setAccounts(accts) {
+    Store.set('accounts', accts);
+  }
+
+  const accountsBody = document.getElementById('accountsBody');
+
+  function renderAccounts() {
+    const accts = getAccounts();
+    accountsBody.innerHTML = accts.map((a, i) => `
+      <tr>
+        <td class="acct-num">${i + 1}</td>
+        <td>$<span class="editable" contenteditable="true" data-i="${i}" data-field="dd">${a.dd}</span></td>
+        <td>$<span class="editable" contenteditable="true" data-i="${i}" data-field="toTarget">${a.toTarget}</span></td>
+        <td><span class="status-pill ${a.status}" data-i="${i}">${a.status.toUpperCase()}</span></td>
+      </tr>
+    `).join('');
+
+    accountsBody.querySelectorAll('.editable').forEach(el => {
+      el.addEventListener('blur', () => {
+        const i = el.dataset.i, field = el.dataset.field;
+        const val = parseFloat(el.textContent.replace(/[^0-9.-]/g, '')) || 0;
+        const accts = getAccounts();
+        accts[i][field] = val;
+        setAccounts(accts);
+        updateHUD();
+      });
+    });
+    accountsBody.querySelectorAll('.status-pill').forEach(el => {
+      el.addEventListener('click', () => {
+        const i = el.dataset.i;
+        const accts = getAccounts();
+        const cycle = { active: 'passed', passed: 'breached', breached: 'active' };
+        accts[i].status = cycle[accts[i].status];
+        setAccounts(accts);
+        renderAccounts();
+        updateHUD();
+      });
+    });
+  }
+  renderAccounts();
+
+  // ---- HUD progress: accounts passed vs. scale goal ----
+  function challengeProgress() {
+    const accts = getAccounts();
+    const passed = accts.filter(a => a.status === 'passed').length;
+    return passed / CONFIG.account.scaleGoal;
+  }
+  initHUD('hudCanvas', { progress: challengeProgress });
+  function updateHUD() {
+    const accts = getAccounts();
+    const passed = accts.filter(a => a.status === 'passed').length;
+    const breached = accts.filter(a => a.status === 'breached').length;
+    const active = accts.filter(a => a.status === 'active').length;
+    document.getElementById('hudPct').textContent = `${passed} / ${CONFIG.account.scaleGoal}`;
+    document.getElementById('statActive').textContent = active;
+    document.getElementById('statPassed').textContent = passed;
+    document.getElementById('statBreached').textContent = breached;
+
+    // risk gauge — average drawdown headroom remaining across active accounts, as % of limit
+    const activeAccts = accts.filter(a => a.status === 'active');
+    const avgDdPct = activeAccts.length
+      ? activeAccts.reduce((sum, a) => sum + (a.dd / CONFIG.account.ddLimit), 0) / activeAccts.length
+      : 0;
+    const clamped = Math.max(0, Math.min(1, avgDdPct));
+    const circumference = 163.4;
+    document.getElementById('riskGaugeArc').style.strokeDashoffset = circumference * (1 - clamped);
+    document.getElementById('riskGaugeText').textContent = Math.round(clamped * 100) + '%';
+  }
+
+  // ---- Sessions ----
+  const sessionsEl = document.getElementById('sessions');
+  function renderSessions() {
+    const active = activeSessions();
+    sessionsEl.innerHTML = CONFIG.sessions.map(s => {
+      const isActive = active.includes(s.label);
+      return `<div class="session ${isActive ? 'active' : ''}">
+        <span class="pulse-dot ${isActive ? '' : ''}" style="${isActive ? '' : 'opacity:0.25'}"></span>
+        ${s.label}
+      </div>`;
+    }).join('');
+  }
+
+  function tick() {
+    renderClock();
+    renderMilestones();
+    renderSessions();
+  }
+  tick();
+  updateHUD();
+  setInterval(tick, 1000);
+
+  // ---- Voice control ----
+  const voiceCommands = {
+    'status report': () => {
+      const accts = getAccounts();
+      const passed = accts.filter(a => a.status === 'passed').length;
+      const active = accts.filter(a => a.status === 'active').length;
+      const breached = accts.filter(a => a.status === 'breached').length;
+      return `Status report. ${passed} of ${CONFIG.account.scaleGoal} accounts passed. ${active} active, ${breached} breached.`;
+    },
+    'accounts passed': () => {
+      const accts = getAccounts();
+      const passed = accts.filter(a => a.status === 'passed').length;
+      return `${passed} of ${CONFIG.account.scaleGoal} accounts passed.`;
+    },
+    'drawdown': () => {
+      const accts = getAccounts().filter(a => a.status === 'active');
+      if (!accts.length) return "No active accounts right now.";
+      const min = Math.min(...accts.map(a => a.dd));
+      return `Lowest drawdown remaining across active accounts is $${min}.`;
+    },
+    'to target': () => {
+      const accts = getAccounts().filter(a => a.status === 'active');
+      if (!accts.length) return "No active accounts right now.";
+      const min = Math.min(...accts.map(a => a.toTarget));
+      return `Closest active account is $${min} from target.`;
+    },
+    'session': () => {
+      const active = activeSessions();
+      return active.length ? `Active session: ${active.join(' and ')}.` : "No trading session currently active.";
+    },
+    'aosb': () => {
+      const m = CONFIG.milestones.find(m => m.label.includes('AOSB'));
+      const c = countdownParts(m.date);
+      return `${c.days} days to A O S B briefing.`;
+    },
+    'sandhurst': () => {
+      const m = CONFIG.milestones.find(m => m.label.includes('SANDHURST'));
+      const c = countdownParts(m.date);
+      return `${c.days} days to Sandhurst intake.`;
+    },
+    'time': () => `It's ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`,
+  };
+
+  const voiceIndicator = document.getElementById('voiceIndicator');
+  initVoice(voiceCommands, {
+    onStateChange: (state) => {
+      voiceIndicator.className = 'voice-indicator ' + state;
+      voiceIndicator.innerHTML = state === 'armed'
+        ? '<span class="dot"></span> LISTENING…'
+        : state === 'processing'
+          ? '<span class="dot"></span> PROCESSING…'
+          : '<span class="dot"></span> SAY "JARVIS"';
+    },
+    onUnsupported: () => {
+      voiceIndicator.innerHTML = '<span class="dot"></span> VOICE N/A (use Chrome)';
+    }
+  });
+
+  // ---- Cross-device sync ----
+  // Re-render everything that could have changed on another device
+  // (accounts table, HUD gauge, habit/log data isn't shown here but
+  // account state is what matters on this screen).
+  startSync(() => {
+    renderMilestones();
+    renderAccounts();
+    updateHUD();
+  }).then(() => {
+    const uidEl = document.getElementById('deviceId');
+    if (uidEl) uidEl.textContent = 'DEVICE ' + (getSyncDeviceId() || '—');
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SITREP — Ops</title>
+<link rel="stylesheet" href="shared/theme.css">
+<style>
+  body {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    padding: calc(var(--unit) * 3) calc(var(--unit) * 4);
+    gap: calc(var(--unit) * 2);
+  }
+
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 1px solid var(--panel-line);
+    padding-bottom: calc(var(--unit) * 1.5);
+  }
+  header .title {
+    font-family: var(--font-display);
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: var(--paper);
+  }
+  header .date {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--paper-dim);
+  }
+  .voice-indicator {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    color: var(--paper-faint);
+    margin-top: 4px;
+  }
+  .voice-indicator .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--paper-faint);
+  }
+  .voice-indicator.armed .dot {
+    background: var(--signal-amber);
+    box-shadow: 0 0 6px var(--signal-amber);
+    animation: pulse 1s ease-in-out infinite;
+  }
+  .voice-indicator.armed { color: var(--signal-amber); }
+  .voice-indicator.processing .dot {
+    background: var(--monitor-bright);
+    box-shadow: 0 0 6px var(--monitor-bright);
+  }
+  .voice-indicator.processing { color: var(--monitor-bright); }
+
+  main {
+    min-height: 0;
+    display: flex;
+  }
+
+  .panel {
+    border: 1px solid var(--panel-line);
+    background: var(--panel);
+    backdrop-filter: blur(8px);
+    overflow: hidden;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .panel .panel-title {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    color: var(--paper-faint);
+    padding: calc(var(--unit) * 2.5) calc(var(--unit) * 2.5) 0;
+  }
+  .panel iframe {
+    flex: 1;
+    width: 100%;
+    border: none;
+    margin-top: 8px;
+    background: #0b0d08;
+  }
+</style>
+</head>
+<body>
+<canvas class="starfield-canvas" id="starfieldCanvas"></canvas>
+
+<header>
+  <div class="title">SITREP — OPS</div>
+  <div style="text-align:right;">
+    <div class="date" id="date"></div>
+    <div class="voice-indicator" id="voiceIndicator"><span class="dot"></span> SAY "JARVIS"</div>
+    <div id="deviceId" style="font-family:var(--font-mono);font-size:9px;letter-spacing:0.08em;color:var(--paper-faint);margin-top:2px;text-align:right;user-select:all;cursor:text;" title="Click and select to copy">DEVICE —</div>
+  </div>
+</header>
+
+<main>
+  <div class="panel">
+    <div class="panel-title">DAILY TRACKER</div>
+    <iframe src="https://coreyh2005.github.io/Daily-Tracker/" title="Daily Tracker"></iframe>
+  </div>
+</main>
+
+<script src="shared/data.js"></script>
+<script src="shared/voice.js"></script>
+<script src="shared/starfield.js"></script>
+<script src="shared/sync.js"></script>
+<script>
+  initStarfield('starfieldCanvas');
+
+  document.getElementById('date').textContent = new Date().toLocaleDateString('en-GB', {
+    weekday: 'long', day: '2-digit', month: 'long', year: 'numeric'
+  });
+
+  // ---- Voice control ----
+  const voiceCommands = {
+    'session': () => {
+      const active = activeSessions();
+      return active.length ? `Active session: ${active.join(' and ')}.` : "No trading session currently active.";
+    },
+    'aosb': () => {
+      const m = CONFIG.milestones.find(m => m.label.includes('AOSB'));
+      const c = countdownParts(m.date);
+      return `${c.days} days to A O S B briefing.`;
+    },
+    'sandhurst': () => {
+      const m = CONFIG.milestones.find(m => m.label.includes('SANDHURST'));
+      const c = countdownParts(m.date);
+      return `${c.days} days to Sandhurst intake.`;
+    },
+    'time': () => `It's ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`,
+    'status report': () => {
+      const active = activeSessions();
+      return active.length ? `Status report. Active session: ${active.join(' and ')}.` : "Status report. No trading session currently active.";
+    },
+  };
+
+  const voiceIndicator = document.getElementById('voiceIndicator');
+  initVoice(voiceCommands, {
+    onStateChange: (state) => {
+      voiceIndicator.className = 'voice-indicator ' + state;
+      voiceIndicator.innerHTML = state === 'armed'
+        ? '<span class="dot"></span> LISTENING…'
+        : state === 'processing'
+          ? '<span class="dot"></span> PROCESSING…'
+          : '<span class="dot"></span> SAY "JARVIS"';
+    },
+    onUnsupported: () => {
+      voiceIndicator.innerHTML = '<span class="dot"></span> VOICE N/A (use Chrome)';
+    }
+  });
+
+  // ---- Cross-device sync ----
+  // Ops no longer has its own tracked data (Daily Tracker owns that now),
+  // but sync still runs so the AOSB/Sandhurst dates stay current for voice.
+  startSync(() => {}).then(() => {
+    const uidEl = document.getElementById('deviceId');
+    if (uidEl) uidEl.textContent = 'DEVICE ' + (getSyncDeviceId() || '—');
+  });
+</script>
+</body>
+</html>
