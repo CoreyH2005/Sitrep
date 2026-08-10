@@ -469,6 +469,57 @@
     'time': () => `It's ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`,
   };
 
+  function getDailyTrackerContext() {
+    const todayKey = (() => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    })();
+
+    function readJSON(key, fallback) {
+      try {
+        const v = localStorage.getItem(key);
+        return v ? JSON.parse(v) : fallback;
+      } catch (e) { return fallback; }
+    }
+
+    const habits = readJSON('ops:habits', []);
+    const habitLog = readJSON('ops:habitlog', {});
+    const scheduleAll = readJSON('ops:schedule', {});
+    const notesAll = readJSON('ops:notes', {});
+    const fitness = readJSON('ops:fitness', { entries: [] });
+
+    if (!habits.length && !Object.keys(scheduleAll).length) {
+      return 'Daily Tracker: no data found on this device (may only be saved on another synced device, or Ops has never been opened here).';
+    }
+
+    const doneToday = habitLog[todayKey] || [];
+    const habitLines = habits.length
+      ? habits.map(h => `${doneToday.includes(h.id) ? 'done' : 'not done'}: ${h.name}`).join('; ')
+      : 'none set up';
+
+    const blocksToday = (scheduleAll[todayKey] || []).slice().sort((a, b) => a.time.localeCompare(b.time));
+    const scheduleLines = blocksToday.length
+      ? blocksToday.map(b => `${b.time} ${b.label}${b.done ? ' (done)' : ''}`).join('; ')
+      : 'no blocks scheduled today';
+
+    const notesToday = (notesAll[todayKey] || []).slice().sort((a, b) => a.time.localeCompare(b.time));
+    const notesLines = notesToday.length
+      ? notesToday.map(n => `${n.time} — ${n.text}`).join('; ')
+      : 'no notes today';
+
+    const recentFitness = (fitness.entries || []).slice(-3);
+    const fitnessLines = recentFitness.length
+      ? recentFitness.map(e => `${e.date}: ${e.metric} ${e.value}`).join('; ')
+      : 'no recent entries';
+
+    return [
+      `Today's habits: ${habitLines}.`,
+      `Today's schedule: ${scheduleLines}.`,
+      `Today's notes: ${notesLines}.`,
+      `Recent fitness entries: ${fitnessLines}.`
+    ].join('\n');
+  }
+
   function getVoiceContext() {
     const accts = getAccounts();
     const passed = accts.filter(a => a.status === 'passed').length;
@@ -488,7 +539,9 @@
       `Current trading session: ${session.length ? session.join(' and ') : 'none active'}.`,
       `AOSB briefing in ${aosb.days} days.`,
       `Sandhurst intake in ${sandhurst.days} days.`,
-      `Time now: ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`
+      `Time now: ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`,
+      '',
+      getDailyTrackerContext()
     ].filter(Boolean).join('\n');
   }
 
