@@ -130,7 +130,13 @@ function initVoice(commandHandlers, opts) {
   recognition.onend = () => {
     console.log('[voice] recognition ENDED (will auto-restart)'); // debug
     if (manuallyStopped) return;
-    try { recognition.start(); } catch (e) { console.log('[voice] restart failed:', e); }
+    // Small delay before restarting — an immediate synchronous restart can
+    // create a tight crash loop with unstable audio devices (e.g. Bluetooth
+    // headsets renegotiating), never giving the stream a chance to settle.
+    setTimeout(() => {
+      if (manuallyStopped) return;
+      try { recognition.start(); } catch (e) { console.log('[voice] restart failed:', e); }
+    }, 300);
   };
 
   try {
