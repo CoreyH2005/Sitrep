@@ -24,7 +24,7 @@ function initVoice(commandHandlers, opts) {
 
   const recognition = new SpeechRecognition();
   recognition.continuous = true;
-  recognition.interimResults = true; // debug — was false, testing if finalization is the issue
+  recognition.interimResults = false;
   recognition.lang = 'en-GB';
 
   let armed = false;
@@ -90,16 +90,10 @@ function initVoice(commandHandlers, opts) {
     setTimeout(() => setState('idle'), 500);
   }
 
-  recognition.onstart = () => console.log('[voice] recognition STARTED');
-  recognition.onaudiostart = () => console.log('[voice] audio capture started');
-  recognition.onsoundstart = () => console.log('[voice] sound detected');
-  recognition.onspeechstart = () => console.log('[voice] speech detected');
-
   recognition.onresult = (event) => {
     const result = event.results[event.results.length - 1];
-    const transcript = result[0].transcript.trim().toLowerCase();
-    console.log('[voice] heard (' + (result.isFinal ? 'FINAL' : 'interim') + '):', transcript); // debug
     if (!result.isFinal) return;
+    const transcript = result[0].transcript.trim().toLowerCase();
 
     if (armed) {
       clearTimeout(armTimeout);
@@ -124,18 +118,20 @@ function initVoice(commandHandlers, opts) {
   };
 
   recognition.onerror = (e) => {
-    console.log('[voice] recognition error event:', e.error); // debug — remove once confirmed working
+    // 'no-speech' and 'aborted' fire constantly in continuous mode — not real errors
+    if (e.error !== 'no-speech' && e.error !== 'aborted') {
+      console.warn('Speech recognition error:', e.error);
+    }
   };
 
   recognition.onend = () => {
-    console.log('[voice] recognition ENDED (will auto-restart)'); // debug
     if (manuallyStopped) return;
     // Small delay before restarting — an immediate synchronous restart can
     // create a tight crash loop with unstable audio devices (e.g. Bluetooth
     // headsets renegotiating), never giving the stream a chance to settle.
     setTimeout(() => {
       if (manuallyStopped) return;
-      try { recognition.start(); } catch (e) { console.log('[voice] restart failed:', e); }
+      try { recognition.start(); } catch (e) { /* already running */ }
     }, 300);
   };
 
