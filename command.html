@@ -486,7 +486,6 @@
     const habitLog = readJSON('ops:habitlog', {});
     const scheduleAll = readJSON('ops:schedule', {});
     const notesAll = readJSON('ops:notes', {});
-    const fitness = readJSON('ops:fitness', { entries: [] });
 
     if (!habits.length && !Object.keys(scheduleAll).length) {
       return 'Daily Tracker: no data found on this device (may only be saved on another synced device, or Ops has never been opened here).';
@@ -507,16 +506,10 @@
       ? notesToday.map(n => `${n.time} — ${n.text}`).join('; ')
       : 'no notes today';
 
-    const recentFitness = (fitness.entries || []).slice(-3);
-    const fitnessLines = recentFitness.length
-      ? recentFitness.map(e => `${e.date}: ${e.metric} ${e.value}`).join('; ')
-      : 'no recent entries';
-
     return [
       `Today's habits: ${habitLines}.`,
       `Today's schedule: ${scheduleLines}.`,
-      `Today's notes: ${notesLines}.`,
-      `Recent fitness entries: ${fitnessLines}.`
+      `Today's notes: ${notesLines}.`
     ].join('\n');
   }
 
