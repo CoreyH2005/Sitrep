@@ -97,7 +97,7 @@
   <div class="milestones" id="milestones"></div>
   <div style="text-align:right;">
     <div class="date" id="date"></div>
-    <div class="voice-indicator" id="voiceIndicator"><span class="dot"></span> SAY "JARVIS"</div>
+    <div class="voice-indicator" id="voiceIndicator" style="opacity:0.4;"><span class="dot"></span> VOICE ON COMMAND</div>
     <div id="deviceId" style="font-family:var(--font-mono);font-size:9px;letter-spacing:0.08em;color:var(--paper-faint);margin-top:2px;text-align:right;user-select:all;cursor:text;" title="Click and select to copy">DEVICE —</div>
   </div>
 </header>
@@ -107,7 +107,6 @@
 </main>
 
 <script src="shared/data.js"></script>
-<script src="shared/voice.js"></script>
 <script src="shared/sync.js"></script>
 <script>
   document.getElementById('date').textContent = new Date().toLocaleDateString('en-GB', {
@@ -126,47 +125,12 @@
   renderMilestones();
   setInterval(renderMilestones, 60000);
 
-  // ---- Voice control ----
-  const voiceCommands = {
-    'session': () => {
-      const active = activeSessions();
-      return active.length ? `Active session: ${active.join(' and ')}.` : "No trading session currently active.";
-    },
-    'aosb': () => {
-      const m = CONFIG.milestones.find(m => m.label.includes('AOSB'));
-      const c = countdownParts(m.date);
-      return `${c.days} days to A O S B briefing.`;
-    },
-    'sandhurst': () => {
-      const m = CONFIG.milestones.find(m => m.label.includes('SANDHURST'));
-      const c = countdownParts(m.date);
-      return `${c.days} days to Sandhurst intake.`;
-    },
-    'time': () => `It's ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`,
-    'status report': () => {
-      const active = activeSessions();
-      return active.length ? `Status report. Active session: ${active.join(' and ')}.` : "Status report. No trading session currently active.";
-    },
-  };
-
-  const voiceIndicator = document.getElementById('voiceIndicator');
-  initVoice(voiceCommands, {
-    onStateChange: (state) => {
-      voiceIndicator.className = 'voice-indicator ' + state;
-      voiceIndicator.innerHTML = state === 'armed'
-        ? '<span class="dot"></span> LISTENING…'
-        : state === 'processing'
-          ? '<span class="dot"></span> PROCESSING…'
-          : '<span class="dot"></span> SAY "JARVIS"';
-    },
-    onUnsupported: () => {
-      voiceIndicator.innerHTML = '<span class="dot"></span> VOICE N/A (use Chrome)';
-    }
-  });
+  // Voice control lives on the Command screen only — running it here too
+  // would open a second recognition session and fight Command for the mic.
 
   // ---- Cross-device sync ----
   // Ops no longer has its own tracked data (Daily Tracker owns that now),
-  // but sync still runs so the AOSB/Sandhurst dates stay current for voice.
+  // but sync still runs so the AOSB/Sandhurst dates stay current.
   startSync(() => {
     renderMilestones();
   }).then(() => {
