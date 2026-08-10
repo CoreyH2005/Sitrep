@@ -94,6 +94,7 @@ function initVoice(commandHandlers, opts) {
     const result = event.results[event.results.length - 1];
     if (!result.isFinal) return;
     const transcript = result[0].transcript.trim().toLowerCase();
+    console.log('[voice] heard:', transcript); // debug — remove once confirmed working
 
     if (armed) {
       clearTimeout(armTimeout);
@@ -118,10 +119,7 @@ function initVoice(commandHandlers, opts) {
   };
 
   recognition.onerror = (e) => {
-    // 'no-speech' and 'aborted' fire constantly in continuous mode — not real errors
-    if (e.error !== 'no-speech' && e.error !== 'aborted') {
-      console.warn('Speech recognition error:', e.error);
-    }
+    console.log('[voice] recognition error event:', e.error); // debug — remove once confirmed working
   };
 
   recognition.onend = () => {
