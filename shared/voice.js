@@ -103,6 +103,13 @@ function initVoice(commandHandlers, opts) {
   }
 
   async function askAI(text) {
+    if (!text || text.length < 2) {
+      // Nothing usable to send — don't waste an API call or trip a 400.
+      speak("Didn't catch that, try again.");
+      setState('idle');
+      return;
+    }
+
     const key = getApiKey(false);
     if (!key) {
       speak("I need an API key before I can hold a proper conversation. Click set A I key to add one.");
@@ -209,6 +216,11 @@ function initVoice(commandHandlers, opts) {
     const transcript = result[0].transcript.trim().toLowerCase();
 
     if (armed) {
+      // Ignore empty/near-empty results (stray noise) rather than consuming
+      // the armed window and sending blank content to the AI — Claude's API
+      // rejects empty messages outright, which was surfacing as "couldn't
+      // reach the AI" errors.
+      if (transcript.length < 2) return;
       clearTimeout(armTimeout);
       armed = false;
       processCommand(transcript);
