@@ -234,6 +234,9 @@
   <div style="text-align:right;">
     <div class="clock" id="clock"></div>
     <div class="voice-indicator" id="voiceIndicator" style="justify-content:flex-end;"><span class="dot"></span> SAY "JARVIS"</div>
+    <div style="text-align:right;font-family:var(--font-mono);font-size:9px;letter-spacing:0.08em;color:var(--paper-faint);margin-top:2px;">
+      <span id="voiceKeyBtn" style="cursor:pointer;text-decoration:underline;">SET AI KEY</span>
+    </div>
     <div id="deviceId" style="font-family:var(--font-mono);font-size:9px;letter-spacing:0.08em;color:var(--paper-faint);margin-top:2px;user-select:all;cursor:text;" title="Click and select to copy">DEVICE —</div>
   </div>
 </header>
@@ -466,8 +469,32 @@
     'time': () => `It's ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`,
   };
 
+  function getVoiceContext() {
+    const accts = getAccounts();
+    const passed = accts.filter(a => a.status === 'passed').length;
+    const active = accts.filter(a => a.status === 'active').length;
+    const breached = accts.filter(a => a.status === 'breached').length;
+    const activeAccts = accts.filter(a => a.status === 'active');
+    const minDD = activeAccts.length ? Math.min(...activeAccts.map(a => a.dd)) : null;
+    const minToTarget = activeAccts.length ? Math.min(...activeAccts.map(a => a.toTarget)) : null;
+    const session = activeSessions();
+    const aosb = countdownParts(CONFIG.milestones.find(m => m.label.includes('AOSB')).date);
+    const sandhurst = countdownParts(CONFIG.milestones.find(m => m.label.includes('SANDHURST')).date);
+
+    return [
+      `Accounts: ${passed} passed / ${active} active / ${breached} breached (scale goal: ${CONFIG.account.scaleGoal}).`,
+      minDD !== null ? `Lowest drawdown remaining on an active account: $${minDD}.` : `No active accounts right now.`,
+      minToTarget !== null ? `Closest active account to target: $${minToTarget} away.` : '',
+      `Current trading session: ${session.length ? session.join(' and ') : 'none active'}.`,
+      `AOSB briefing in ${aosb.days} days.`,
+      `Sandhurst intake in ${sandhurst.days} days.`,
+      `Time now: ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`
+    ].filter(Boolean).join('\n');
+  }
+
   const voiceIndicator = document.getElementById('voiceIndicator');
-  initVoice(voiceCommands, {
+  const voice = initVoice(voiceCommands, {
+    getContext: getVoiceContext,
     onStateChange: (state) => {
       voiceIndicator.className = 'voice-indicator ' + state;
       voiceIndicator.innerHTML = state === 'armed'
@@ -480,6 +507,13 @@
       voiceIndicator.innerHTML = '<span class="dot"></span> VOICE N/A (use Chrome)';
     }
   });
+
+  const voiceKeyBtn = document.getElementById('voiceKeyBtn');
+  if (voiceKeyBtn) {
+    voiceKeyBtn.addEventListener('click', () => {
+      if (voice) voice.setApiKey();
+    });
+  }
 
   // ---- Cross-device sync ----
   // Re-render everything that could have changed on another device
