@@ -2,15 +2,64 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>SITREP — Command</title>
+<title>SITREP</title>
 <link rel="stylesheet" href="shared/theme.css">
 <style>
   body {
     display: grid;
-    grid-template-rows: auto 1fr auto;
+    grid-template-rows: auto 1fr;
     padding: calc(var(--unit) * 3) calc(var(--unit) * 4);
     gap: calc(var(--unit) * 2);
+    box-sizing: border-box;
   }
+
+  /* Both views occupy the same grid row; only one is shown at a time. */
+  #view-command {
+    grid-row: 2;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    gap: calc(var(--unit) * 2);
+    min-height: 0;
+  }
+  #view-command.hidden { display: none; }
+
+  /* ---------- view tabs ---------- */
+  .view-tabs {
+    display: flex;
+    gap: 2px;
+    margin-top: 2px;
+  }
+  .view-tab {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    color: var(--paper-faint);
+    background: transparent;
+    border: 1px solid var(--panel-line);
+    padding: 4px 12px;
+    cursor: pointer;
+  }
+  .view-tab.active {
+    color: var(--monitor-bright);
+    border-color: var(--monitor-bright);
+    background: rgba(63,161,115,0.08);
+  }
+  .view-tab:hover:not(.active) { color: var(--paper); }
+
+  #view-ops {
+    grid-row: 2;
+    display: none;
+    min-height: 0;
+    margin: 0 calc(-1 * var(--unit) * 4);
+  }
+  #view-ops.active { display: flex; }
+  #view-ops iframe {
+    flex: 1;
+    width: 100%;
+    border: none;
+    background: #e8e2cf;
+  }
+  #view-command.hidden { display: none; }
 
   /* ---------- header: SITREP ---------- */
   header.sitrep {
@@ -242,7 +291,13 @@
 <canvas class="starfield-canvas" id="starfieldCanvas"></canvas>
 
 <header class="sitrep">
-  <div class="title">SITREP — COMMAND</div>
+  <div>
+    <div class="title" id="pageTitle">SITREP — COMMAND</div>
+    <div class="view-tabs">
+      <button class="view-tab active" id="tabCommand">COMMAND</button>
+      <button class="view-tab" id="tabOps">OPS</button>
+    </div>
+  </div>
   <div class="milestones" id="milestones"></div>
   <div style="text-align:right;">
     <div class="clock" id="clock"></div>
@@ -254,6 +309,7 @@
   </div>
 </header>
 
+<div id="view-command">
 <main>
   <div>
     <div class="hud-wrap">
@@ -294,6 +350,11 @@
 </main>
 
 <footer class="sessions" id="sessions"></footer>
+</div>
+
+<div id="view-ops">
+  <iframe src="https://coreyh2005.github.io/Daily-Tracker/?embed=1" title="Daily Tracker"></iframe>
+</div>
 
 <script src="shared/data.js"></script>
 <script src="shared/hud.js"></script>
@@ -302,6 +363,28 @@
 <script src="shared/sync.js"></script>
 <script>
   initStarfield('starfieldCanvas');
+
+  // ---- View tabs (Command / Ops) ----
+  const viewCommand = document.getElementById('view-command');
+  const viewOps = document.getElementById('view-ops');
+  const tabCommand = document.getElementById('tabCommand');
+  const tabOps = document.getElementById('tabOps');
+  const pageTitle = document.getElementById('pageTitle');
+
+  function showView(view) {
+    const isOps = view === 'ops';
+    viewCommand.classList.toggle('hidden', isOps);
+    viewOps.classList.toggle('active', isOps);
+    tabCommand.classList.toggle('active', !isOps);
+    tabOps.classList.toggle('active', isOps);
+    pageTitle.textContent = isOps ? 'SITREP — OPS' : 'SITREP — COMMAND';
+    history.replaceState(null, '', isOps ? '?view=ops' : 'command.html');
+  }
+  tabCommand.addEventListener('click', () => showView('command'));
+  tabOps.addEventListener('click', () => showView('ops'));
+  // Default view: ?view=ops for old Ops bookmarks/links, else Command.
+  showView(new URLSearchParams(location.search).get('view') === 'ops' ? 'ops' : 'command');
+
   // ---- SITREP milestones ----
   const milestonesEl = document.getElementById('milestones');
   function renderMilestones() {
