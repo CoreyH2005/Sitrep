@@ -149,51 +149,64 @@
     fill: var(--paper);
   }
 
-  /* ---------- accounts table ---------- */
-  .accounts-panel {
+  /* ---------- habit progress panel ---------- */
+  .habits-panel {
     border: 1px solid var(--panel-line);
     background: var(--panel);
     padding: calc(var(--unit) * 2);
     max-height: 56vh;
     overflow-y: auto;
   }
-  .accounts-panel .panel-title {
+  .habits-panel .panel-title {
     font-family: var(--font-mono);
     font-size: 11px;
     letter-spacing: 0.12em;
     color: var(--paper-faint);
     margin-bottom: calc(var(--unit) * 1.5);
   }
-  table.accounts { width: 100%; border-collapse: collapse; }
-  table.accounts th {
-    font-family: var(--font-mono);
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    color: var(--paper-faint);
-    text-align: left;
-    font-weight: 400;
-    padding: 4px 8px;
+  .habit-row {
+    padding: calc(var(--unit) * 1.2) 0;
     border-bottom: 1px solid var(--panel-line);
   }
-  table.accounts td {
-    padding: 8px;
-    border-bottom: 1px solid var(--panel-line);
+  .habit-row:last-child { border-bottom: none; }
+  .habit-row-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 6px;
+  }
+  .habit-name {
     font-family: var(--font-mono);
     font-size: 13px;
+    color: var(--paper);
   }
-  table.accounts tr:last-child td { border-bottom: none; }
-  .acct-num { color: var(--paper-dim); }
-  .status-pill {
-    display: inline-block;
-    padding: 2px 8px;
+  .habit-name.done-today { color: var(--monitor-bright); }
+  .habit-meta {
+    font-family: var(--font-mono);
     font-size: 11px;
-    border: 1px solid var(--paper-faint);
-    cursor: pointer;
-    user-select: none;
+    color: var(--paper-faint);
+    white-space: nowrap;
+    margin-left: 12px;
   }
-  .status-pill.active { border-color: var(--signal-amber); color: var(--signal-amber); }
-  .status-pill.passed { border-color: var(--monitor-bright); color: var(--monitor-bright); background: rgba(63,161,115,0.1); }
-  .status-pill.breached { border-color: var(--brick-bright); color: var(--brick-bright); background: rgba(198,90,65,0.1); }
+  .habit-meta .streak { color: var(--signal-amber); }
+  .habit-bar-track {
+    height: 6px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .habit-bar-fill {
+    height: 100%;
+    background: var(--monitor-bright);
+    transition: width 0.4s ease;
+  }
+  .habits-empty {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--paper-faint);
+    line-height: 1.6;
+    padding: calc(var(--unit) * 2) 0;
+  }
 
   /* editable entry row, click to edit */
   .editable {
@@ -246,22 +259,18 @@
     <div class="hud-wrap">
       <canvas id="hudCanvas"></canvas>
       <div class="hud-center-label">
-        <div class="pct" id="hudPct">0 / 5</div>
-        <div class="caption">ACCOUNTS PASSED</div>
+        <div class="pct" id="hudPct">0%</div>
+        <div class="caption">7-DAY CONSISTENCY</div>
       </div>
     </div>
     <div class="hud-summary">
       <div class="stat">
-        <div class="n" id="statActive">7</div>
-        <div class="l">ACTIVE</div>
+        <div class="n" id="statDoneToday">0/0</div>
+        <div class="l">DONE TODAY</div>
       </div>
       <div class="stat">
-        <div class="n" id="statPassed">0</div>
-        <div class="l">PASSED</div>
-      </div>
-      <div class="stat">
-        <div class="n" id="statBreached">0</div>
-        <div class="l">BREACHED</div>
+        <div class="n" id="statBestStreak">0</div>
+        <div class="l">BEST STREAK</div>
       </div>
       <div class="risk-gauge">
         <svg width="64" height="64" viewBox="0 0 64 64">
@@ -272,25 +281,15 @@
                   transform="rotate(-90 32 32)"/>
           <text id="riskGaugeText" x="32" y="37" text-anchor="middle" font-size="13">0%</text>
         </svg>
-        <div class="gauge-label">RISK BUDGET LEFT</div>
+        <div class="gauge-label">TODAY'S COMPLETION</div>
       </div>
     </div>
   </div>
 
-  <div class="accounts-panel bracket-frame">
+  <div class="habits-panel bracket-frame">
     <span class="bracket-tr"></span><span class="bracket-br"></span>
-    <div class="panel-title">COMBINE ACCOUNTS — $25.5K</div>
-    <table class="accounts">
-      <thead>
-        <tr>
-          <th>#</th>
-          <th>DD Left</th>
-          <th>To Target</th>
-          <th>Status</th>
-        </tr>
-      </thead>
-      <tbody id="accountsBody"></tbody>
-    </table>
+    <div class="panel-title">HABIT PROGRESS</div>
+    <div id="habitsBody"></div>
   </div>
 </main>
 
@@ -323,85 +322,95 @@
       '  ' + now.toLocaleTimeString('en-GB');
   }
 
-  // ---- Combine accounts (persisted) ----
-  function defaultAccounts() {
-    return Array.from({ length: CONFIG.account.numAccounts }, () => ({
-      dd: CONFIG.account.ddLimit,
-      toTarget: CONFIG.account.profitTarget,
-      status: 'active', // active | passed | breached
-    }));
+  // ---- Habit data (read from Daily Tracker's shared localStorage) ----
+  // Sitrep and Daily-Tracker both live under coreyh2005.github.io, so
+  // they share the same localStorage — no iframe or API call needed.
+  function readOpsJSON(key, fallback) {
+    try {
+      const v = localStorage.getItem(key);
+      return v ? JSON.parse(v) : fallback;
+    } catch (e) { return fallback; }
   }
 
-  function getAccounts() {
-    return Store.get('accounts', defaultAccounts());
-  }
-  function setAccounts(accts) {
-    Store.set('accounts', accts);
+  function todayKeyStr(d) {
+    d = d || new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
-  const accountsBody = document.getElementById('accountsBody');
+  function getHabitStats() {
+    const habits = readOpsJSON('ops:habits', []);
+    const habitLog = readOpsJSON('ops:habitlog', {});
+    const today = new Date();
+    const todayKey = todayKeyStr(today);
 
-  function renderAccounts() {
-    const accts = getAccounts();
-    accountsBody.innerHTML = accts.map((a, i) => `
-      <tr>
-        <td class="acct-num">${i + 1}</td>
-        <td>$<span class="editable" contenteditable="true" data-i="${i}" data-field="dd">${a.dd}</span></td>
-        <td>$<span class="editable" contenteditable="true" data-i="${i}" data-field="toTarget">${a.toTarget}</span></td>
-        <td><span class="status-pill ${a.status}" data-i="${i}">${a.status.toUpperCase()}</span></td>
-      </tr>
-    `).join('');
-
-    accountsBody.querySelectorAll('.editable').forEach(el => {
-      el.addEventListener('blur', () => {
-        const i = el.dataset.i, field = el.dataset.field;
-        const val = parseFloat(el.textContent.replace(/[^0-9.-]/g, '')) || 0;
-        const accts = getAccounts();
-        accts[i][field] = val;
-        setAccounts(accts);
-        updateHUD();
-      });
+    const perHabit = habits.map(h => {
+      let doneCount = 0;
+      let streak = 0;
+      let streakBroken = false;
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(today);
+        d.setDate(d.getDate() - i);
+        const key = todayKeyStr(d);
+        const done = (habitLog[key] || []).includes(h.id);
+        if (done) doneCount++;
+        if (!streakBroken) {
+          if (done) streak++;
+          else streakBroken = true;
+        }
+      }
+      return {
+        id: h.id,
+        name: h.name,
+        doneToday: (habitLog[todayKey] || []).includes(h.id),
+        weekPct: doneCount / 7,
+        streak
+      };
     });
-    accountsBody.querySelectorAll('.status-pill').forEach(el => {
-      el.addEventListener('click', () => {
-        const i = el.dataset.i;
-        const accts = getAccounts();
-        const cycle = { active: 'passed', passed: 'breached', breached: 'active' };
-        accts[i].status = cycle[accts[i].status];
-        setAccounts(accts);
-        renderAccounts();
-        updateHUD();
-      });
-    });
-  }
-  renderAccounts();
 
-  // ---- HUD progress: accounts passed vs. scale goal ----
-  function challengeProgress() {
-    const accts = getAccounts();
-    const passed = accts.filter(a => a.status === 'passed').length;
-    return passed / CONFIG.account.scaleGoal;
-  }
-  initHUD('hudCanvas', { progress: challengeProgress });
-  function updateHUD() {
-    const accts = getAccounts();
-    const passed = accts.filter(a => a.status === 'passed').length;
-    const breached = accts.filter(a => a.status === 'breached').length;
-    const active = accts.filter(a => a.status === 'active').length;
-    document.getElementById('hudPct').textContent = `${passed} / ${CONFIG.account.scaleGoal}`;
-    document.getElementById('statActive').textContent = active;
-    document.getElementById('statPassed').textContent = passed;
-    document.getElementById('statBreached').textContent = breached;
-
-    // risk gauge — average drawdown headroom remaining across active accounts, as % of limit
-    const activeAccts = accts.filter(a => a.status === 'active');
-    const avgDdPct = activeAccts.length
-      ? activeAccts.reduce((sum, a) => sum + (a.dd / CONFIG.account.ddLimit), 0) / activeAccts.length
+    const doneToday = perHabit.filter(h => h.doneToday).length;
+    const avgWeekPct = perHabit.length
+      ? perHabit.reduce((sum, h) => sum + h.weekPct, 0) / perHabit.length
       : 0;
-    const clamped = Math.max(0, Math.min(1, avgDdPct));
+    const bestStreak = perHabit.length ? Math.max(...perHabit.map(h => h.streak)) : 0;
+
+    return { habits: perHabit, doneToday, total: perHabit.length, avgWeekPct, bestStreak };
+  }
+
+  const habitsBody = document.getElementById('habitsBody');
+  function renderHabits() {
+    const stats = getHabitStats();
+    if (!stats.total) {
+      habitsBody.innerHTML = `<div class="habits-empty">No habits found on this device yet.<br>Set them up in Daily Tracker (Ops screen) — they'll appear here once synced.</div>`;
+      return;
+    }
+    habitsBody.innerHTML = stats.habits.map(h => `
+      <div class="habit-row">
+        <div class="habit-row-top">
+          <span class="habit-name ${h.doneToday ? 'done-today' : ''}">${h.name}</span>
+          <span class="habit-meta">${Math.round(h.weekPct * 100)}% · <span class="streak">${h.streak}d streak</span></span>
+        </div>
+        <div class="habit-bar-track"><div class="habit-bar-fill" style="width:${Math.round(h.weekPct * 100)}%"></div></div>
+      </div>
+    `).join('');
+  }
+  renderHabits();
+
+  // ---- HUD progress: 7-day habit consistency ----
+  function consistencyProgress() {
+    return getHabitStats().avgWeekPct;
+  }
+  initHUD('hudCanvas', { progress: consistencyProgress });
+  function updateStats() {
+    const stats = getHabitStats();
+    document.getElementById('hudPct').textContent = stats.total ? `${Math.round(stats.avgWeekPct * 100)}%` : '—';
+    document.getElementById('statDoneToday').textContent = `${stats.doneToday}/${stats.total}`;
+    document.getElementById('statBestStreak').textContent = stats.bestStreak;
+
+    // completion ring — % of today's habits done
+    const todayPct = stats.total ? stats.doneToday / stats.total : 0;
     const circumference = 163.4;
-    document.getElementById('riskGaugeArc').style.strokeDashoffset = circumference * (1 - clamped);
-    document.getElementById('riskGaugeText').textContent = Math.round(clamped * 100) + '%';
+    document.getElementById('riskGaugeArc').style.strokeDashoffset = circumference * (1 - todayPct);
+    document.getElementById('riskGaugeText').textContent = Math.round(todayPct * 100) + '%';
   }
 
   // ---- Sessions ----
@@ -423,34 +432,28 @@
     renderSessions();
   }
   tick();
-  updateHUD();
+  updateStats();
   setInterval(tick, 1000);
+  setInterval(() => { renderHabits(); updateStats(); }, 20000); // catch changes from Daily Tracker
 
   // ---- Voice control ----
   const voiceCommands = {
     'status report': () => {
-      const accts = getAccounts();
-      const passed = accts.filter(a => a.status === 'passed').length;
-      const active = accts.filter(a => a.status === 'active').length;
-      const breached = accts.filter(a => a.status === 'breached').length;
-      return `Status report. ${passed} of ${CONFIG.account.scaleGoal} accounts passed. ${active} active, ${breached} breached.`;
+      const stats = getHabitStats();
+      if (!stats.total) return "Status report. No habits set up yet.";
+      return `Status report. ${stats.doneToday} of ${stats.total} habits done today. Best streak, ${stats.bestStreak} days.`;
     },
-    'accounts passed': () => {
-      const accts = getAccounts();
-      const passed = accts.filter(a => a.status === 'passed').length;
-      return `${passed} of ${CONFIG.account.scaleGoal} accounts passed.`;
+    'streak': () => {
+      const stats = getHabitStats();
+      return stats.total ? `Best current streak is ${stats.bestStreak} days.` : "No habits set up yet.";
     },
-    'drawdown': () => {
-      const accts = getAccounts().filter(a => a.status === 'active');
-      if (!accts.length) return "No active accounts right now.";
-      const min = Math.min(...accts.map(a => a.dd));
-      return `Lowest drawdown remaining across active accounts is $${min}.`;
+    'habits done': () => {
+      const stats = getHabitStats();
+      return stats.total ? `${stats.doneToday} of ${stats.total} habits done today.` : "No habits set up yet.";
     },
-    'to target': () => {
-      const accts = getAccounts().filter(a => a.status === 'active');
-      if (!accts.length) return "No active accounts right now.";
-      const min = Math.min(...accts.map(a => a.toTarget));
-      return `Closest active account is $${min} from target.`;
+    'consistency': () => {
+      const stats = getHabitStats();
+      return stats.total ? `Seven day consistency is ${Math.round(stats.avgWeekPct * 100)} percent.` : "No habits set up yet.";
     },
     'session': () => {
       const active = activeSessions();
@@ -470,30 +473,18 @@
   };
 
   function getDailyTrackerContext() {
-    const todayKey = (() => {
-      const d = new Date();
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    })();
+    const todayKey = todayKeyStr();
 
-    function readJSON(key, fallback) {
-      try {
-        const v = localStorage.getItem(key);
-        return v ? JSON.parse(v) : fallback;
-      } catch (e) { return fallback; }
-    }
+    const scheduleAll = readOpsJSON('ops:schedule', {});
+    const notesAll = readOpsJSON('ops:notes', {});
+    const stats = getHabitStats();
 
-    const habits = readJSON('ops:habits', []);
-    const habitLog = readJSON('ops:habitlog', {});
-    const scheduleAll = readJSON('ops:schedule', {});
-    const notesAll = readJSON('ops:notes', {});
-
-    if (!habits.length && !Object.keys(scheduleAll).length) {
+    if (!stats.total && !Object.keys(scheduleAll).length) {
       return 'Daily Tracker: no data found on this device (may only be saved on another synced device, or Ops has never been opened here).';
     }
 
-    const doneToday = habitLog[todayKey] || [];
-    const habitLines = habits.length
-      ? habits.map(h => `${doneToday.includes(h.id) ? 'done' : 'not done'}: ${h.name}`).join('; ')
+    const habitLines = stats.total
+      ? stats.habits.map(h => `${h.doneToday ? 'done' : 'not done'} (${h.streak}d streak, ${Math.round(h.weekPct * 100)}% this week): ${h.name}`).join('; ')
       : 'none set up';
 
     const blocksToday = (scheduleAll[todayKey] || []).slice().sort((a, b) => a.time.localeCompare(b.time));
@@ -508,27 +499,19 @@
 
     return [
       `Today's habits: ${habitLines}.`,
+      stats.total ? `Best current streak: ${stats.bestStreak} days. 7-day average consistency: ${Math.round(stats.avgWeekPct * 100)}%.` : '',
       `Today's schedule: ${scheduleLines}.`,
       `Today's notes: ${notesLines}.`
-    ].join('\n');
+    ].filter(Boolean).join('\n');
   }
 
   function getVoiceContext() {
-    const accts = getAccounts();
-    const passed = accts.filter(a => a.status === 'passed').length;
-    const active = accts.filter(a => a.status === 'active').length;
-    const breached = accts.filter(a => a.status === 'breached').length;
-    const activeAccts = accts.filter(a => a.status === 'active');
-    const minDD = activeAccts.length ? Math.min(...activeAccts.map(a => a.dd)) : null;
-    const minToTarget = activeAccts.length ? Math.min(...activeAccts.map(a => a.toTarget)) : null;
     const session = activeSessions();
     const aosb = countdownParts(CONFIG.milestones.find(m => m.label.includes('AOSB')).date);
     const sandhurst = countdownParts(CONFIG.milestones.find(m => m.label.includes('SANDHURST')).date);
 
     return [
-      `Accounts: ${passed} passed / ${active} active / ${breached} breached (scale goal: ${CONFIG.account.scaleGoal}).`,
-      minDD !== null ? `Lowest drawdown remaining on an active account: $${minDD}.` : `No active accounts right now.`,
-      minToTarget !== null ? `Closest active account to target: $${minToTarget} away.` : '',
+      `Corey is currently trading on a demo account, rebuilding discipline after previous funded accounts were blown.`,
       `Current trading session: ${session.length ? session.join(' and ') : 'none active'}.`,
       `AOSB briefing in ${aosb.days} days.`,
       `Sandhurst intake in ${sandhurst.days} days.`,
@@ -562,13 +545,14 @@
   }
 
   // ---- Cross-device sync ----
-  // Re-render everything that could have changed on another device
-  // (accounts table, HUD gauge, habit/log data isn't shown here but
-  // account state is what matters on this screen).
+  // Re-render anything that could have changed on another device.
+  // Note: this syncs SITREP's own gm_ keys (milestones etc.) — habit
+  // data comes from Daily Tracker's separate sync, picked up whenever
+  // Daily Tracker/Ops has been opened on this device.
   startSync(() => {
     renderMilestones();
-    renderAccounts();
-    updateHUD();
+    renderHabits();
+    updateStats();
   }).then(() => {
     const uidEl = document.getElementById('deviceId');
     if (uidEl) uidEl.textContent = 'DEVICE ' + (getSyncDeviceId() || '—');

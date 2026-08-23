@@ -14,40 +14,12 @@ const CONFIG = {
     { label: "SANDHURST",          date: "2027-09-07T08:00:00" }, // intake if AOSB is passed
   ],
 
-  // --- Combine accounts (Topstep) ----------------------------------
-  // No public API exists for Topstep, so DD remaining / distance to
-  // target are entered manually per account and saved to localStorage.
-  account: {
-    accountSize: 25500,   // per-account balance
-    ddLimit: 1500,        // trailing max drawdown per account
-    profitTarget: 1500,   // profit target to pass the combine
-    numAccounts: 7,        // number of combine accounts currently running
-    scaleGoal: 5,          // number of accounts you're aiming to pass/fund
-  },
-
   // --- Trading sessions (times are LOCAL to Europe/London) --------
   sessions: [
     { label: "ASIA",   startHour: 0,  endHour: 9 },
     { label: "LONDON", startHour: 8,  endHour: 16 },
     { label: "NY AM",  startHour: 14, endHour: 18 }, // 14:30–18:00 UK ≈ 9:30–13:00 ET
   ],
-
-  // --- Habit tracker (Ops screen) ----------------------------------
-  habits: [
-    "Journal trade",
-    "Gym",
-    "AOSB prep",
-    "Deep work block",
-    "No junk food",
-  ],
-
-  // --- Fitness / running goals (Ops screen) -------------------------
-  fitness: {
-    weeklyGoal: 4,      // workout sessions per week
-  },
-  running: {
-    weeklyGoalKm: 20,   // km per week
-  },
 };
 
 // ---------------------------------------------------------------
